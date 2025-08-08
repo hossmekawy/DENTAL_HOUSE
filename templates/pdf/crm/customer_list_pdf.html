@@ -1,0 +1,44 @@
+{% extends "pdf/base_pdf.html" %}
+{% load humanize %}
+
+{% block page_title %}تقرير العملاء{% endblock %}
+
+{% block header_title %}تقرير قائمة العملاء{% endblock %}
+
+{% block content %}
+<p>هذا التقرير يعرض قائمة بالعملاء مع ملخص لحساباتهم.</p>
+<table>
+    <thead>
+        <tr>
+            <th>العميل</th>
+            <th>الهاتف</th>
+            <th>الرصيد الحالي</th>
+            <th>إجمالي المشتريات</th>
+            <th>آخر عملية شراء</th>
+            <th>المنتج المفضل</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for customer in customers %}
+            <tr>
+                <td>{{ customer.name }}</td>
+                <td>{{ customer.phone }}</td>
+                <td>{{ customer.balance|floatformat:2 }} جنيه</td>
+                <td>{{ customer.total_spent|default:"0"|floatformat:2|intcomma }} جنيه</td>
+                <td>
+                    {% if customer.last_purchase_date %}
+                        {{ customer.last_purchase_date|date:"Y-m-d" }}
+                    {% else %}
+                        --
+                    {% endif %}
+                </td>
+                <td>{{ customer.most_purchased_product|default:"--" }}</td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="6" style="text-align: center;">لا يوجد عملاء لعرضهم.</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block page_title %}سجل المبيعات{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="m-0"><i class="fas fa-cash-register me-2"></i>سجل المبيعات</h2>
+        <a href="{% url 'sales:pos' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>نقطة بيع جديدة
+        </a>
+    </div>
+
+    <!-- Search and Filter Card -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" action="{% url 'sales:sale-list' %}" class="row g-3 align-items-center">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" name="q" class="form-control" placeholder="ابحث برقم الفاتورة, اسم العميل, أو الهاتف..." value="{{ search_query }}">
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-filter"></i></span>
+                        <select name="status" class="form-select">
+                            <option value="">كل الحالات</option>
+                            {% for value, display in status_choices %}
+                            <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ display }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-info w-100">تطبيق</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sales Table Card -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>العميل</th>
+                            <th>التاريخ</th>
+                            <th>الإجمالي</th>
+                            <th>المدفوع</th>
+                            <th>المتبقي</th>
+                            <th>الحالة</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                        <tr>
+                            <td>{{ sale.pk }}</td>
+                            <td>{{ sale.customer.name }}</td>
+                            <td>{{ sale.sale_date|date:"Y-m-d H:i" }}</td>
+                            <td>{{ sale.grand_total|floatformat:2|intcomma }}</td>
+                            <td>{{ sale.amount_paid|floatformat:2|intcomma }}</td>
+                            <td>{{ sale.balance_due|floatformat:2|intcomma }}</td>
+                            <td>
+                                <span class="badge 
+                                    {% if sale.status == 'COMPLETED' %}bg-success
+                                    {% elif sale.status == 'PENDING' %}bg-warning text-dark
+                                    {% elif sale.status == 'CANCELLED' %}bg-danger
+                                    {% elif sale.status == 'RETURNED' %}bg-info text-dark
+                                    {% endif %}">
+                                    {{ sale.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group">
+                                    <a href="{% url 'sales:update-sale-status' sale.pk %}" class="btn btn-sm btn-outline-secondary" title="تغيير الحالة">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <div class="btn-group" role="group">
+                                        <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="طباعة فاتورة">
+                                            <i class="fas fa-print"></i>
+                                        </button>
+                                        <ul class="dropdown-menu">
+                                            <li><a class="dropdown-item" href="{% url 'sales:generate-invoice' sale.id %}?template=a4&output=pdf" target="_blank">A4 PDF</a></li>
+                                            <li><a class="dropdown-item" href="{% url 'sales:generate-invoice' sale.id %}?template=a5&output=pdf" target="_blank">A5 PDF</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item" href="{% url 'sales:generate-invoice' sale.id %}?template=thermal" target="_blank">طباعة حراري</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4">لا توجد مبيعات تطابق بحثك.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <div class="card-footer bg-light">
+            <nav aria-label="Page navigation">
+                <ul class="pagination justify-content-center m-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?page=1&q={{ search_query }}&status={{ selected_status }}">&laquo;</a></li>
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ search_query }}&status={{ selected_status }}">السابق</a></li>
+                    {% endif %}
+
+                    <li class="page-item active" aria-current="page">
+                        <span class="page-link">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
+                    </li>
+
+                    {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ search_query }}&status={{ selected_status }}">التالي</a></li>
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&q={{ search_query }}&status={{ selected_status }}">&raquo;</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

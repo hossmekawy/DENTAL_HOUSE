@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_title %}{% if object %}تعديل المنتج{% else %}إضافة منتج جديد{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="row g-4">
+
+            <!-- Left Column: Main Product Details -->
+            <div class="col-lg-8">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h4 class="mb-0">بيانات المنتج الأساسية</h4>
+                    </div>
+                    <div class="card-body">
+                        <!-- Product Name -->
+                        <div class="mb-3">
+                            <label for="{{ form.name.id_for_label }}" class="form-label">اسم المنتج</label>
+                            {{ form.name }}
+                            {% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+
+                        <!-- SKU -->
+                        <div class="mb-3">
+                            <label for="{{ form.sku.id_for_label }}" class="form-label">SKU (رمز المنتج)</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                                {{ form.sku }}
+                            </div>
+                            {% for error in form.sku.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+
+                        <!-- Category -->
+                        <div class="mb-3">
+                            <label for="{{ form.category.id_for_label }}" class="form-label">الفئة</label>
+                            {{ form.category }}
+                            {% for error in form.category.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-3">
+                            <label for="{{ form.description.id_for_label }}" class="form-label">الوصف</label>
+                            {{ form.description }}
+                            {% for error in form.description.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Pricing & Image -->
+            <div class="col-lg-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h4 class="mb-0">التسعير والصورة</h4>
+                    </div>
+                    <div class="card-body">
+                        <!-- Selling Price -->
+                        <div class="mb-3">
+                            <label for="{{ form.selling_price.id_for_label }}" class="form-label">سعر البيع</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
+                                {{ form.selling_price }}
+                            </div>
+                            {% for error in form.selling_price.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+
+                        <!-- Cost Price -->
+                        <div class="mb-3">
+                            <label for="{{ form.cost_price.id_for_label }}" class="form-label">سعر التكلفة</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-money-bill-wave"></i></span>
+                                {{ form.cost_price }}
+                            </div>
+                            {% for error in form.cost_price.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+
+                        <hr>
+
+                        <!-- Image Upload -->
+                        <div class="mb-3">
+                            <label for="{{ form.image.id_for_label }}" class="form-label">صورة المنتج</label>
+                            <div class="text-center mb-2">
+                                <img id="imagePreview" 
+                                     src="{% if object.image %}{{ object.image.url }}{% else %}{% static 'images/placeholder.png' %}{% endif %}" 
+                                     alt="Product Image Preview" 
+                                     class="img-fluid rounded" 
+                                     style="max-height: 200px; border: 1px solid #ddd; padding: 5px;">
+                            </div>
+                            {{ form.image }}
+                            {% for error in form.image.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="mt-4 text-end">
+            <a href="{% url 'warehouse:product-list' %}" class="btn btn-secondary">
+                <i class="fas fa-times me-2"></i>إلغاء
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save me-2"></i>حفظ المنتج
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const imageInput = document.getElementById('{{ form.image.id_for_label }}');
+    const imagePreview = document.getElementById('imagePreview');
+
+    if (imageInput && imagePreview) {
+        imageInput.addEventListener('change', function(event) {
+            if (event.target.files && event.target.files[0]) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                }
+                
+                reader.readAsDataURL(event.target.files[0]);
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

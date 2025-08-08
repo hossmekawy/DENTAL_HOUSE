@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block page_title %}إعدادات الشركة والفواتير{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <form method="post">
+        {% csrf_token %}
+        <div class="row">
+            <!-- Settings Form Column -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h3 class="mb-0"><i class="fas fa-cog me-2"></i>تعديل الإعدادات</h3>
+                    </div>
+                    <div class="card-body">
+                        {{ form|crispy }}
+                    </div>
+                    <div class="card-footer">
+                        <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Invoice Preview Column -->
+            <div class="col-lg-7">
+                <h4 class="mb-3">معاينة الفاتورة (A4)</h4>
+                <div class="border rounded p-4 bg-white shadow-sm" style="font-size: 10px;">
+                    <!-- This is a simplified, static preview using the settings instance -->
+                    {% with settings_instance as settings %}
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr style="border-bottom: 3px solid #007bff;">
+                            <td style="padding-bottom: 20px;">
+                                <h3 style="margin: 0; font-size: 24px; font-weight: bold;">{{ settings.name }}</h3>
+                            </td>
+                            <td style="padding-bottom: 20px; text-align: left;">
+                                <h1 style="margin: 0; color: #007bff; font-size: 36px; font-weight: bold;">{{ settings.invoice_title }}</h1>
+                                <p style="margin: 2px 0;">{{ settings.invoice_subtitle }}</p>
+                            </td>
+                        </tr>
+                        <tr style="vertical-align: top;">
+                            <td style="padding-top: 20px; padding-bottom: 30px;">
+                                <h3 style="margin-top: 0; font-size: 16px; font-weight: bold;">من:</h3>
+                                <p>{{ settings.name }}<br>{{ settings.address|linebreaksbr }}<br>{{ settings.phone }}<br>{{ settings.email }}</p>
+                            </td>
+                            <td style="padding-top: 20px; padding-bottom: 30px;">
+                                <h3 style="margin-top: 0; font-size: 16px; font-weight: bold;">إلى:</h3>
+                                <p>اسم العميل<br>عنوان العميل<br>هاتف العميل</p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" style="text-align: center; padding: 40px; border-top: 1px solid #eee; border-bottom: 1px solid #eee;">
+                                ... محتوى الفاتورة ...
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" style="text-align: center; padding-top: 20px;">
+                                <p>{{ settings.invoice_thank_you_note }}</p>
+                                <p>{{ settings.invoice_footer_note }}</p>
+                                <p>زوروا موقعنا: {{ settings.website_url }}</p>
+                            </td>
+                        </tr>
+                    </table>
+                    {% endwith %}
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

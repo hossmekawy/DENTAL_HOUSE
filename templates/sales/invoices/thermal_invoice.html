@@ -1,0 +1,90 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>فاتورة #{{ sale.pk }}</title>
+    <style>
+        body { font-family: sans-serif; width: 302px; font-size: 12px; color: #000; margin: 0; padding: 0; }
+        .container { padding: 5px; }
+        .header, .footer { text-align: center; }
+        .header h3 { margin: 5px 0 0 0; }
+        .header p, .footer p { margin: 2px 0; }
+        hr { border: none; border-top: 1px dashed #000; margin: 10px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 4px 2px; text-align: right; }
+        .items-table .col-qty, .items-table .col-price, .items-table .col-total { text-align: center; width: 20%; }
+        .items-table .col-item { width: 40%; }
+        .summary-table .label { text-align: right; }
+        .summary-table .value { text-align: left; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h3>{{ company_settings.name }}</h3>
+            <p>{{ company_settings.address|linebreaksbr }}</p>
+            <p>{{ company_settings.phone }}</p>
+            <hr>
+            <p><strong>{{ company_settings.invoice_subtitle }}</strong></p>
+        </div>
+
+        <p><strong>فاتورة رقم:</strong> {{ sale.pk }}</p>
+        <p><strong>التاريخ:</strong> {{ sale.sale_date|date:"Y-m-d H:i" }}</p>
+        <p><strong>العميل:</strong> {{ sale.customer.name }}</p>
+        <p><strong>البائع:</strong> {{ sale.created_by.username }}</p>
+        <hr>
+
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th class="col-item">الصنف</th>
+                    <th class="col-qty">الكمية</th>
+                    <th class="col-price">السعر</th>
+                    <th class="col-total">الإجمالي</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in sale.items.all %}
+                <tr>
+                    <td class="col-item">{{ item.product.name }}</td>
+                    <td class="col-qty">{{ item.quantity }}</td>
+                    <td class="col-price">{{ item.unit_price|floatformat:2 }}</td>
+                    <td class="col-total">{{ item.total_price|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <hr>
+
+        <table class="summary-table">
+            <tr>
+                <td class="label">الإجمالي الفرعي</td>
+                <td class="value">{{ sale.total_amount|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="label">الخصم</td>
+                <td class="value">{{ sale.discount|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="label"><strong>الإجمالي الكلي</strong></td>
+                <td class="value"><strong>{{ sale.grand_total|floatformat:2 }}</strong></td>
+            </tr>
+            <tr>
+                <td class="label">المدفوع</td>
+                <td class="value">{{ sale.amount_paid|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td class="label">المتبقي</td>
+                <td class="value">{{ sale.balance_due|floatformat:2 }}</td>
+            </tr>
+        </table>
+        <hr>
+
+        <div class="footer">
+            <p>{{ company_settings.invoice_thank_you_note }}</p>
+            <p>زوروا موقعنا: {{ company_settings.website_url }}</p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block page_title %}لوحة التحكم الرئيسية{% endblock %}
+
+{% block content %}
+<!-- Stat Cards Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-dollar-sign fa-3x text-success mb-3"></i>
+                <h6 class="card-subtitle mb-2 text-muted">إجمالي الإيرادات</h6>
+                <h4 class="card-title">{{ total_revenue|floatformat:2|intcomma }} جنيه</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-cash-register fa-3x text-info mb-3"></i>
+                <h6 class="card-subtitle mb-2 text-muted">إجمالي المبيعات</h6>
+                <h4 class="card-title">{{ total_sales_count }} فاتورة</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-3x text-primary mb-3"></i>
+                <h6 class="card-subtitle mb-2 text-muted">إجمالي العملاء</h6>
+                <h4 class="card-title">{{ total_customers }} عميل</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-user-tie fa-3x text-warning mb-3"></i>
+                <h6 class="card-subtitle mb-2 text-muted">إجمالي الموردين</h6>
+                <h4 class="card-title">{{ total_suppliers }} مورد</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Today's Stats & Debts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title">ملخص اليوم</h5>
+                <p class="card-text"><strong>إيرادات اليوم:</strong> {{ revenue_today|floatformat:2|intcomma }} جنيه</p>
+                <p class="card-text"><strong>مبيعات اليوم:</strong> {{ sales_count_today }} فاتورة</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100 bg-danger text-white">
+            <div class="card-body">
+                <h5 class="card-title">ديون العملاء</h5>
+                <p class="card-text fs-4 fw-bold">{{ customer_debt|floatformat:2|intcomma }} جنيه</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100 bg-warning text-dark">
+            <div class="card-body">
+                <h5 class="card-title">مستحقات الموردين</h5>
+                <p class="card-text fs-4 fw-bold">{{ supplier_debt|floatformat:2|intcomma }} جنيه</p>
+            </div>
+        </div>
+    </div>
+     <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title">المخزون</h5>
+                <p class="card-text"><strong>إجمالي المنتجات:</strong> {{ total_products }}</p>
+                <p class="card-text text-danger"><strong>نقص في المخزون:</strong> {{ low_stock_products.count }} منتج</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header">
+                <h5 class="mb-0">المبيعات خلال آخر 7 أيام</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="salesChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header">
+                <h5 class="mb-0">المنتجات الأكثر مبيعاً</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="topProductsChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Sales & Low Stock Row -->
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header"><h5 class="mb-0">أحدث المبيعات</h5></div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <thead><tr><th>#</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th></tr></thead>
+                    <tbody>
+                        {% for sale in recent_sales %}
+                        <tr>
+                            <td><a href="{% url 'sales:generate-invoice' sale.id %}?template=a4&output=pdf" target="_blank">{{ sale.pk }}</a></td>
+                            <td>{{ sale.customer.name }}</td>
+                            <td>{{ sale.grand_total|floatformat:2 }}</td>
+                            <td><span class="badge {% if sale.status == 'COMPLETED' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ sale.get_status_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header"><h5 class="mb-0">منتجات تحتاج لإعادة طلب</h5></div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <thead><tr><th>المنتج</th><th>الكمية المتبقية</th></tr></thead>
+                    <tbody>
+                        {% for product in low_stock_products %}
+                        <tr>
+                            <td>{{ product.name }}</td>
+                            <td><span class="badge bg-danger">{{ product.stock_level }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="2" class="text-center">لا توجد منتجات منخفضة المخزون.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // Sales Chart
+    var salesCtx = document.getElementById('salesChart').getContext('2d');
+    var salesChart = new Chart(salesCtx, {
+        type: 'line',
+        data: {
+            labels: {{ sales_chart_labels|safe }},
+            datasets: [{
+                label: 'الإيرادات (جنيه)',
+                data: {{ sales_chart_data|safe }},
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 2,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+
+    // Top Products Chart
+    var productsCtx = document.getElementById('topProductsChart').getContext('2d');
+    var topProductsChart = new Chart(productsCtx, {
+        type: 'doughnut',
+        data: {
+            labels: {{ top_products_chart_labels|safe }},
+            datasets: [{
+                label: 'الكمية المباعة',
+                data: {{ top_products_chart_data|safe }},
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.8)',
+                    'rgba(54, 162, 235, 0.8)',
+                    'rgba(255, 206, 86, 0.8)',
+                    'rgba(75, 192, 192, 0.8)',
+                    'rgba(153, 102, 255, 0.8)'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'top',
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

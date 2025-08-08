@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block page_title %}تحويل جماعي للمخزون{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2>تحويل جماعي للمخزون</h2>
+    </div>
+    <div class="card-body">
+        <div id="alert-container"></div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label for="from-warehouse" class="form-label">من مستودع:</label>
+                <select id="from-warehouse" class="form-select">
+                    <option selected disabled>اختر المستودع المصدر...</option>
+                    {% for warehouse in warehouses %}
+                        <option value="{{ warehouse.pk }}">{{ warehouse.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="to-warehouse" class="form-label">إلى مستودع:</label>
+                <select id="to-warehouse" class="form-select">
+                    <option selected disabled>اختر المستودع الوجهة...</option>
+                    {% for warehouse in warehouses %}
+                        <option value="{{ warehouse.pk }}">{{ warehouse.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <hr>
+
+        <div id="product-list-container" class="d-none">
+            <h4>المنتجات المتاحة للتحويل</h4>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>المنتج (SKU)</th>
+                            <th>الكمية المتاحة</th>
+                            <th>الكمية للتحويل</th>
+                        </tr>
+                    </thead>
+                    <tbody id="product-table-body">
+                        <!-- Product rows will be inserted here by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+            <button id="submit-bulk-transfer" class="btn btn-success">إتمام التحويلات</button>
+        </div>
+        <div id="loading-spinner" class="text-center d-none">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fromWarehouseSelect = document.getElementById('from-warehouse');
+    const toWarehouseSelect = document.getElementById('to-warehouse');
+    const productContainer = document.getElementById('product-list-container');
+    const productTableBody = document.getElementById('product-table-body');
+    const submitButton = document.getElementById('submit-bulk-transfer');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    const alertContainer = document.getElementById('alert-container');
+
+    fromWarehouseSelect.addEventListener('change', function() {
+        const warehouseId = this.value;
+        if (!warehouseId) return;
+
+        productContainer.classList.add('d-none');
+        loadingSpinner.classList.remove('d-none');
+        productTableBody.innerHTML = '';
+
+        fetch(`{% url 'warehouse:ajax-get-inventory' %}?warehouse_id=${warehouseId}`)
+            .then(response => response.json())
+            .then(data => {
+                loadingSpinner.classList.add('d-none');
+                if (data.products && data.products.length > 0) {
+                    data.products.forEach(product => {
+                        const row = `
+                            <tr data-product-id="${product.id}">
+                                <td>${product.name} (${product.sku})</td>
+                                <td>${product.quantity}</td>
+                                <td>
+                                    <input type="number" class="form-control transfer-quantity" min="0" max="${product.quantity}" placeholder="0">
+                                </td>
+                            </tr>
+                        `;
+                        productTableBody.insertAdjacentHTML('beforeend', row);
+                    });
+                    productContainer.classList.remove('d-none');
+                } else {
+                    showAlert('لا توجد منتجات في هذا المستودع.', 'warning');
+                }
+            })
+            .catch(error => {
+                loadingSpinner.classList.add('d-none');
+                showAlert('فشل في جلب بيانات المخزون.', 'danger');
+                console.error('Error:', error);
+            });
+    });
+
+    submitButton.addEventListener('click', function() {
+        const fromWarehouseId = fromWarehouseSelect.value;
+        const toWarehouseId = toWarehouseSelect.value;
+        const transfers = [];
+
+        if (!fromWarehouseId || !toWarehouseId || fromWarehouseId === toWarehouseId) {
+            showAlert('يرجى اختيار مستودع مصدر ووجهة مختلفين.', 'danger');
+            return;
+        }
+
+        document.querySelectorAll('#product-table-body tr').forEach(row => {
+            const quantityInput = row.querySelector('.transfer-quantity');
+            const quantity = parseInt(quantityInput.value, 10);
+            if (quantity > 0) {
+                transfers.push({
+                    product_id: row.dataset.productId,
+                    quantity: quantity
+                });
+            }
+        });
+
+        if (transfers.length === 0) {
+            showAlert('يرجى إدخال كمية لمنتج واحد على الأقل.', 'warning');
+            return;
+        }
+        
+        loadingSpinner.classList.remove('d-none');
+        submitButton.disabled = true;
+
+        fetch('{% url "warehouse:ajax-process-bulk-transfer" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                from_warehouse_id: fromWarehouseId,
+                to_warehouse_id: toWarehouseId,
+                transfers: transfers
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert(data.success, 'success');
+                productContainer.classList.add('d-none');
+                fromWarehouseSelect.value = '';
+                toWarehouseSelect.value = '';
+            } else {
+                showAlert(data.error || 'حدث خطأ غير متوقع.', 'danger');
+            }
+        })
+        .catch(error => {
+            showAlert('فشل في إرسال الطلب.', 'danger');
+            console.error('Error:', error);
+        })
+        .finally(() => {
+            loadingSpinner.classList.add('d-none');
+            submitButton.disabled = false;
+        });
+    });
+
+    function showAlert(message, type) {
+        alertContainer.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>`;
+    }
+});
+</script>
+{% endblock %}

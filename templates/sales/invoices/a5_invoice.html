@@ -1,0 +1,122 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>فاتورة #{{ sale.pk }}</title>
+    <style>
+        body { font-family: sans-serif; font-size: 11px; color: #333; margin: 0; }
+        .invoice-container { padding: 15px; }
+        .main-table { width: 100%; border-collapse: collapse; }
+        .header-section td { padding-bottom: 15px; border-bottom: 2px solid #007bff; }
+        .company-details h3 { margin: 0; font-size: 20px; font-weight: bold; }
+        .invoice-details { text-align: left; }
+        .invoice-details h1 { margin: 0; color: #007bff; font-size: 30px; font-weight: bold; }
+        .invoice-details p { margin: 2px 0; font-size: 12px; }
+        .billing-section td { padding-top: 15px; padding-bottom: 25px; vertical-align: top; }
+        .billing-info h3 { margin-top: 0; margin-bottom: 8px; font-size: 14px; font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+        .billing-info p { margin: 0; line-height: 1.5; }
+        .items-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .items-table th, .items-table td { padding: 10px; text-align: right; border-bottom: 1px solid #dee2e6; }
+        .items-table th { background-color: #f8f9fa; font-weight: bold; color: #495057; }
+        .items-table .text-center { text-align: center; }
+        .items-table .text-left { text-align: left; }
+        .totals-section { padding-top: 15px; }
+        .totals-table { width: 50%; max-width: 300px; float: left; }
+        .totals-table td { padding: 6px 10px; }
+        .totals-table .label { font-weight: bold; }
+        .totals-table .value { text-align: left; }
+        .grand-total { background-color: #007bff; color: #fff; font-size: 16px; font-weight: bold; }
+        .grand-total td { padding: 12px 10px; }
+        .invoice-footer { text-align: center; margin-top: 30px; padding-top: 15px; border-top: 1px solid #eee; font-size: 10px; color: #888; }
+    </style>
+</head>
+<body>
+    <div class="invoice-container">
+        <table class="main-table">
+            <tr class="header-section">
+                <td class="company-details">
+                    <h3>{{ company_settings.name }}</h3>
+                </td>
+                <td class="invoice-details">
+                    <h1>{{ company_settings.invoice_title }}</h1>
+                    <p><strong>رقم الفاتورة:</strong> #{{ sale.pk }}</p>
+                    <p><strong>تاريخ الفاتورة:</strong> {{ sale.sale_date|date:"Y-m-d" }}</p>
+                    <p><strong>البائع:</strong> {{ sale.created_by.username }}</p>
+                </td>
+            </tr>
+            <tr class="billing-section">
+                <td class="billing-info">
+                    <h3>من:</h3>
+                    <p>
+                        <strong>{{ company_settings.name }}</strong><br>
+                        {{ company_settings.address|linebreaksbr }}<br>
+                        {{ company_settings.phone }}<br>
+                        {{ company_settings.email }}
+                    </p>
+                </td>
+                <td class="billing-info">
+                    <h3>إلى:</h3>
+                    <p>
+                        <strong>{{ sale.customer.name }}</strong><br>
+                        {% if sale.customer.address %}{{ sale.customer.address|linebreaksbr }}{% endif %}
+                        {{ sale.customer.phone }}<br>
+                        {{ sale.customer.email }}
+                    </p>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2">
+                    <table class="items-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>الصنف</th>
+                                <th class="text-center">الكمية</th>
+                                <th class="text-left">سعر الوحدة</th>
+                                <th class="text-left">الإجمالي</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in sale.items.all %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>{{ item.product.name }}</td>
+                                <td class="text-center">{{ item.quantity }}</td>
+                                <td class="text-left">{{ item.unit_price|floatformat:2 }}</td>
+                                <td class="text-left">{{ item.total_price|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </td>
+            </tr>
+            <tr class="totals-section">
+                <td colspan="2">
+                    <table class="totals-table">
+                        <tbody>
+                            <tr>
+                                <td class="label">الإجمالي الفرعي:</td>
+                                <td class="value">{{ sale.total_amount|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td class="label">الخصم:</td>
+                                <td class="value">{{ sale.discount|floatformat:2 }}</td>
+                            </tr>
+                            <tr class="grand-total">
+                                <td class="label">الإجمالي الكلي:</td>
+                                <td class="value">{{ sale.grand_total|floatformat:2 }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </td>
+            </tr>
+        </table>
+        <div class="invoice-footer">
+            <p>{{ company_settings.invoice_thank_you_note }}</p>
+            <p>{{ company_settings.invoice_footer_note }}</p>
+            <p>زوروا موقعنا: {{ company_settings.website_url }}</p>
+        </div>
+    </div>
+</body>
+</html>

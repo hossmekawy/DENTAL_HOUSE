@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block page_title %}تفاصيل طلب الشراء رقم #{{ object.pk }}{% endblock %}
+
+{% block content %}
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2>طلب شراء #{{ object.pk }}</h2>
+        <div>
+            {% if object.status == 'PENDING' %}
+            <form action="{% url 'supplier:po-receive' object.pk %}" method="post" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-check-circle me-2"></i>استلام الطلب وتحديث المخزون
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>المورد:</strong> {{ object.supplier.name }}</p>
+                <p><strong>المستودع المستلم:</strong> {{ object.warehouse.name }}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>تاريخ الطلب:</strong> {{ object.order_date }}</p>
+                <p><strong>التاريخ المتوقع:</strong> {{ object.expected_date|default:"--" }}</p>
+                <p><strong>الحالة:</strong> {{ object.get_status_display }}</p>
+            </div>
+        </div>
+        <hr>
+        <h4>بنود الطلب</h4>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>المنتج</th>
+                    <th>الكمية</th>
+                    <th>تكلفة الوحدة</th>
+                    <th>التكلفة الإجمالية</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in object.items.all %}
+                <tr>
+                    <td>{{ item.product.name }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ item.unit_cost }}</td>
+                    <td>{{ item.total_cost }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if object.notes %}
+            <hr>
+            <h4>ملاحظات</h4>
+            <p>{{ object.notes|linebreaksbr }}</p>
+        {% endif %}
+    </div>
+    <div class="card-footer">
+        <a href="{% url 'supplier:po-list' %}" class="btn btn-secondary">العودة إلى القائمة</a>
+    </div>
+</div>
+{% endblock %}

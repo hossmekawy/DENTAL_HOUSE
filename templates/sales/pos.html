@@ -1,0 +1,586 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n %}
+
+{% block page_title %}{% trans "نقطة البيع (POS)" %}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/pos.css' %}">
+<style>
+    .product-stock {
+        font-size: 0.8rem;
+        color: #dc3545; /* A red color to indicate stock */
+        margin-top: 4px;
+        font-weight: 600;
+    }
+</style>
+
+<div class="pos-container">
+    <!-- Left Panel: Products -->
+    <div class="product-panel">
+        <div class="pos-controls-header">
+            <div class="warehouse-selector">
+                <label class="form-label">{% trans "اختر المستودع:" %}</label>
+                <div id="warehouse-buttons" class="btn-group" role="group">
+                    {% for warehouse in warehouses %}
+                        <button type="button" class="btn btn-outline-primary warehouse-btn" data-warehouse-id="{{ warehouse.pk }}">{{ warehouse.name }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="flex-grow-1">
+                <label for="product-search" class="form-label">{% trans "بحث عن منتج:" %}</label>
+                <input type="text" id="product-search" class="form-control" placeholder="{% trans 'ابحث بالاسم أو SKU...' %}" disabled>
+            </div>
+        </div>
+        <div class="product-grid-container">
+            <div id="product-grid" class="product-grid">
+                <div class="grid-placeholder">
+                    <i class="fas fa-warehouse fa-3x text-muted"></i>
+                    <p>{% trans "الرجاء اختيار مستودع لعرض المنتجات" %}</p>
+                </div>
+            </div>
+            <div id="loading-spinner" class="text-center d-none">
+                <div class="spinner-border" role="status"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Panel: Cart -->
+    <div class="cart-panel">
+        <div class="cart-header">
+            <h4>{% trans "الفاتورة الحالية" %}</h4>
+        </div>
+        <div class="customer-section mb-3">
+            <label for="customer-search" class="form-label">{% trans "ابحث عن عميل (بالاسم أو الهاتف):" %}</label>
+            <div class="input-group">
+                <input type="text" id="customer-search" class="form-control" placeholder="{% trans 'ابحث...' %}">
+                <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#newCustomerModal"><i class="fas fa-user-plus"></i></button>
+            </div>
+            <div id="customer-results" class="search-results-list"></div>
+            <div id="selected-customer" class="selected-item-display d-none">
+                <span id="selected-customer-name"></span>
+                <button id="change-customer" class="btn btn-sm btn-link">{% trans "تغيير" %}</button>
+            </div>
+            <input type="hidden" id="customer-id-hidden">
+            <input type="hidden" id="customer-phone-hidden">
+        </div>
+        <div class="cart-items">
+            <p class="text-center text-muted">{% trans "الفاتورة فارغة" %}</p>
+        </div>
+        <div class="cart-summary">
+            <div class="summary-row">
+                <span>{% trans "الإجمالي الفرعي" %}</span>
+                <span id="subtotal">0.00</span>
+            </div>
+            <div class="summary-row">
+                <span>{% trans "الخصم" %}</span>
+                <input type="number" id="discount-input" class="form-control form-control-sm text-start" value="0.00" min="0">
+            </div>
+            <div class="summary-row total">
+                <span>{% trans "الإجمالي الكلي" %}</span>
+                <span id="total">0.00</span>
+            </div>
+        </div>
+        <div class="d-grid">
+            <button class="btn btn-success btn-lg" id="pay-button" data-bs-toggle="modal" data-bs-target="#paymentModal" disabled>
+                <i class="fas fa-cash-register me-2"></i>{% trans "الدفع" %}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- New Customer Modal -->
+<div class="modal fade" id="newCustomerModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">{% trans "إضافة عميل جديد" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div id="new-customer-alert"></div>
+        <form id="new-customer-form">
+            <div class="mb-3"><label for="new-customer-name" class="form-label">{% trans "الاسم" %}</label><input type="text" id="new-customer-name" class="form-control" required></div>
+            <div class="mb-3"><label for="new-customer-phone" class="form-label">{% trans "الهاتف" %}</label><input type="text" id="new-customer-phone" class="form-control" required></div>
+            <div class="mb-3"><label for="new-customer-email" class="form-label">{% trans "البريد الإلكتروني" %}</label><input type="email" id="new-customer-email" class="form-control"></div>
+            <div class="mb-3"><label for="new-customer-address" class="form-label">{% trans "العنوان" %}</label><textarea id="new-customer-address" class="form-control" rows="2"></textarea></div>
+        </form>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "إغلاق" %}</button><button type="button" class="btn btn-primary" id="save-customer-btn">{% trans "حفظ العميل" %}</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">{% trans "إتمام عملية الدفع" %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div id="payment-alert-container"></div>
+        <div class="mb-3"><h4>{% trans "المبلغ المطلوب:" %} <span id="modal-total-amount" class="text-success">0.00</span></h4></div>
+        <div class="mb-3"><label for="payment-amount" class="form-label">{% trans "المبلغ المدفوع" %}</label><input type="number" class="form-control" id="payment-amount" step="0.01"></div>
+        <div class="mb-3">
+            <label class="form-label">{% trans "طريقة الدفع" %}</label>
+            <div id="payment-method-buttons" class="btn-group-flex">
+                <button type="button" class="btn btn-outline-success payment-method-btn active" data-method="CASH"><i class="fas fa-money-bill-wave"></i> {% trans "نقدي" %}</button>
+                <button type="button" class="btn btn-outline-success payment-method-btn" data-method="INSTAPAY"><i class="fas fa-bolt"></i> {% trans "انستا باي" %}</button>
+                <button type="button" class="btn btn-outline-success payment-method-btn" data-method="VODAFONE_CASH"><i class="fas fa-wallet"></i> {% trans "فودافون كاش" %}</button>
+                <button type="button" class="btn btn-outline-success payment-method-btn" data-method="BANK_TRANSFER"><i class="fas fa-university"></i> {% trans "تحويل بنكي" %}</button>
+                <button type="button" class="btn btn-outline-success payment-method-btn" data-method="CREDIT_CARD"><i class="far fa-credit-card"></i> {% trans "بطاقة ائتمان" %}</button>
+            </div>
+            <input type="hidden" id="payment-method-hidden" value="CASH">
+        </div>
+        <div id="conditional-fields">
+            <div class="mb-3 d-none" data-method="INSTAPAY VODAFONE_CASH"><label for="phone-number" class="form-label">{% trans "رقم الهاتف" %}</label><input type="text" class="form-control" id="phone-number"></div>
+            <div class="mb-3 d-none" data-method="INSTAPAY"><label for="instapay-account" class="form-label">{% trans "حساب انستا باي (اختياري)" %}</label><input type="text" class="form-control" id="instapay-account"></div>
+            <div class="mb-3 d-none" data-method="INSTAPAY VODAFONE_CASH BANK_TRANSFER CREDIT_CARD"><label for="reference-code" class="form-label">{% trans "الرقم المرجعي" %}</label><input type="text" class="form-control" id="reference-code"></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "إغلاق" %}</button><button type="button" class="btn btn-primary" id="confirm-payment-btn">{% trans "تأكيد الدفع" %}</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Invoice Options Modal -->
+<div class="modal fade" id="invoiceOptionsModal" tabindex="-1" aria-labelledby="invoiceOptionsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="invoiceOptionsModalLabel">{% trans "خيارات الفاتورة" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="lead">{% trans "تم إنشاء الفاتورة بنجاح!" %} <strong id="invoice-id-display"></strong></p>
+        <input type="hidden" id="current-sale-id">
+
+        <!-- Template Selector -->
+        <div class="mb-4">
+            <label class="form-label fw-bold">{% trans "اختر حجم الفاتورة:" %}</label>
+            <div id="template-selector" class="btn-group w-100" role="group">
+                <input type="radio" class="btn-check" name="template-option" id="template-thermal" value="thermal" autocomplete="off">
+                <label class="btn btn-outline-secondary" for="template-thermal"><i class="fas fa-receipt me-2"></i>{% trans "حراري (POS)" %}</label>
+
+                <input type="radio" class="btn-check" name="template-option" id="template-a5" value="a5" autocomplete="off">
+                <label class="btn btn-outline-secondary" for="template-a5"><i class="fas fa-file-alt me-2"></i>A5</label>
+
+                <input type="radio" class="btn-check" name="template-option" id="template-a4" value="a4" autocomplete="off" checked>
+                <label class="btn btn-outline-secondary" for="template-a4"><i class="fas fa-file-invoice me-2"></i>A4</label>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="row g-2">
+            <div class="col-sm-4">
+                <button id="print-invoice-btn" class="btn btn-primary w-100"><i class="fas fa-print me-2"></i>{% trans "طباعة" %}</button>
+            </div>
+            <div class="col-sm-4">
+                <button id="download-pdf-btn" class="btn btn-danger w-100"><i class="fas fa-file-pdf me-2"></i>{% trans "تحميل PDF" %}</button>
+            </div>
+            <div class="col-sm-4">
+                <button id="download-png-btn" class="btn btn-info w-100"><i class="fas fa-file-image me-2"></i>{% trans "تحميل PNG" %}</button>
+            </div>
+        </div>
+        <hr>
+        <p class="text-center text-muted small">{% trans "مشاركة كنص" %}</p>
+        <div class="row g-2">
+            <div class="col-6">
+                <button id="share-whatsapp-btn" class="btn w-100" style="background-color: #25D366; color: white;"><i class="fab fa-whatsapp me-2"></i>{% trans "WhatsApp" %}</button>
+            </div>
+            <div class="col-6">
+                <button id="share-telegram-btn" class="btn w-100" style="background-color: #0088cc; color: white;"><i class="fab fa-telegram-plane me-2"></i>{% trans "Telegram" %}</button>
+            </div>
+        </div>
+        <div class="alert alert-warning small mt-3">
+           <i class="fas fa-info-circle me-1"></i> {% trans "ملاحظة: لا تدعم المشاركة عبر WhatsApp و Telegram إرفاق الملفات مباشرة من الويب. ستتم مشاركة ملخص نصي للفاتورة." %}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="new-sale-btn">{% trans "فاتورة جديدة" %}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // --- All existing variables ---
+    const cart = new Map();
+    const warehouseButtonsContainer = document.getElementById('warehouse-buttons');
+    const productGrid = document.getElementById('product-grid');
+    const productSearchInput = document.getElementById('product-search');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    const cartItemsContainer = document.querySelector('.cart-items');
+    const subtotalEl = document.getElementById('subtotal');
+    const totalEl = document.getElementById('total');
+    const discountInput = document.getElementById('discount-input');
+    const payButton = document.getElementById('pay-button');
+    const customerSearchInput = document.getElementById('customer-search');
+    const customerResultsList = document.getElementById('customer-results');
+    const selectedCustomerDisplay = document.getElementById('selected-customer');
+    const selectedCustomerNameEl = document.getElementById('selected-customer-name');
+    const customerIdHiddenInput = document.getElementById('customer-id-hidden');
+    const customerPhoneHiddenInput = document.getElementById('customer-phone-hidden');
+    const changeCustomerBtn = document.getElementById('change-customer');
+    const newCustomerModal = new bootstrap.Modal(document.getElementById('newCustomerModal'));
+    const saveCustomerBtn = document.getElementById('save-customer-btn');
+    const paymentModalInstance = new bootstrap.Modal(document.getElementById('paymentModal'));
+    const modalTotalAmountEl = document.getElementById('modal-total-amount');
+    const paymentAmountInput = document.getElementById('payment-amount');
+    const paymentMethodButtons = document.querySelectorAll('.payment-method-btn');
+    const paymentMethodHiddenInput = document.getElementById('payment-method-hidden');
+    const conditionalFieldsContainer = document.getElementById('conditional-fields');
+    const confirmPaymentBtn = document.getElementById('confirm-payment-btn');
+    const paymentAlertContainer = document.getElementById('payment-alert-container');
+    
+    let activeWarehouseId = null;
+
+    // --- NEW INVOICE MODAL ELEMENTS ---
+    const invoiceOptionsModalInstance = new bootstrap.Modal(document.getElementById('invoiceOptionsModal'));
+    const currentSaleIdInput = document.getElementById('current-sale-id');
+    const invoiceIdDisplay = document.getElementById('invoice-id-display');
+    const printInvoiceBtn = document.getElementById('print-invoice-btn');
+    const downloadPdfBtn = document.getElementById('download-pdf-btn');
+    const downloadPngBtn = document.getElementById('download-png-btn');
+    const shareWhatsappBtn = document.getElementById('share-whatsapp-btn');
+    const shareTelegramBtn = document.getElementById('share-telegram-btn');
+    const newSaleBtn = document.getElementById('new-sale-btn');
+
+
+    // --- All existing functions (warehouse, product, customer, cart) ---
+    warehouseButtonsContainer.addEventListener('click', function(e) {
+        if (e.target.classList.contains('warehouse-btn')) {
+            warehouseButtonsContainer.querySelectorAll('.warehouse-btn').forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+            activeWarehouseId = e.target.dataset.warehouseId;
+            if (!activeWarehouseId) return;
+            productGrid.innerHTML = '';
+            loadingSpinner.classList.remove('d-none');
+            productSearchInput.disabled = true;
+            productSearchInput.value = '';
+            fetch(`{% url 'warehouse:ajax-get-inventory' %}?warehouse_id=${activeWarehouseId}`)
+                .then(response => response.json())
+                .then(data => {
+                    loadingSpinner.classList.add('d-none');
+                    productSearchInput.disabled = false;
+                    if (data.products && data.products.length > 0) {
+                        data.products.forEach(product => {
+                            const placeholderIcon = `<div class="product-card-icon"><i class="fas fa-box-open fa-2x"></i></div>`;
+                            const imageTag = `<img src="${product.image_url}" alt="${product.name}" class="product-card-img" style="display:none;" onload="this.style.display='block'; this.nextElementSibling.style.display='none';">`;
+                            const card = `
+                                <div class="product-card" data-product-id="${product.id}" data-product-name="${product.name}" data-product-price="${product.selling_price}" data-product-sku="${product.sku}">
+                                    ${product.image_url ? imageTag : ''}
+                                    ${placeholderIcon}
+                                    <div class="product-name">${product.name}</div>
+                                    <div class="product-price">${parseFloat(product.selling_price).toFixed(2)} {% trans "جنيه" %}</div>
+                                    <div class="product-stock">{% trans "المتوفر:" %} ${product.quantity}</div>
+                                </div>`;
+                            productGrid.insertAdjacentHTML('beforeend', card);
+                        });
+                        addProductCardListeners();
+                    } else {
+                        productGrid.innerHTML = `<div class="grid-placeholder"><p>{% trans "لا توجد منتجات في هذا المستودع." %}</p></div>`;
+                    }
+                });
+        }
+    });
+    productSearchInput.addEventListener('keyup', function() {
+        const searchTerm = this.value.toLowerCase();
+        document.querySelectorAll('.product-card').forEach(card => {
+            const name = card.dataset.productName.toLowerCase();
+            const sku = card.dataset.productSku.toLowerCase();
+            if (name.includes(searchTerm) || sku.includes(searchTerm)) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    });
+    function addProductCardListeners() {
+        document.querySelectorAll('.product-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const productId = card.dataset.productId;
+                if (cart.has(productId)) {
+                    cart.get(productId).quantity++;
+                } else {
+                    cart.set(productId, {
+                        name: card.dataset.productName,
+                        price: parseFloat(card.dataset.productPrice),
+                        quantity: 1
+                    });
+                }
+                updateCart();
+            });
+        });
+    }
+    customerSearchInput.addEventListener('keyup', function() {
+        const query = this.value;
+        if (query.length < 2) { customerResultsList.innerHTML = ''; return; }
+        fetch(`{% url 'crm:ajax-search-customers' %}?query=${query}`)
+            .then(res => res.json()).then(data => {
+                customerResultsList.innerHTML = '';
+                data.forEach(customer => {
+                    const item = document.createElement('a');
+                    item.href = '#';
+                    item.className = 'list-group-item list-group-item-action';
+                    item.textContent = customer.text;
+                    item.dataset.customerId = customer.id;
+                    item.dataset.customerPhone = customer.phone;
+                    customerResultsList.appendChild(item);
+                });
+            });
+    });
+    customerResultsList.addEventListener('click', e => {
+        e.preventDefault();
+        if (e.target.dataset.customerId) {
+            selectCustomer(e.target.dataset.customerId, e.target.textContent, e.target.dataset.customerPhone);
+        }
+    });
+    function selectCustomer(id, name, phone) {
+        customerIdHiddenInput.value = id;
+        customerPhoneHiddenInput.value = phone;
+        selectedCustomerNameEl.textContent = name;
+        selectedCustomerDisplay.classList.remove('d-none');
+        customerSearchInput.parentElement.classList.add('d-none');
+        customerResultsList.innerHTML = '';
+        updateCart();
+    }
+    changeCustomerBtn.addEventListener('click', () => {
+        customerIdHiddenInput.value = '';
+        customerPhoneHiddenInput.value = '';
+        selectedCustomerDisplay.classList.add('d-none');
+        customerSearchInput.value = '';
+        customerSearchInput.parentElement.classList.remove('d-none');
+        updateCart();
+    });
+    saveCustomerBtn.addEventListener('click', () => {
+        const customerData = {
+            name: document.getElementById('new-customer-name').value,
+            phone: document.getElementById('new-customer-phone').value,
+            email: document.getElementById('new-customer-email').value,
+            address: document.getElementById('new-customer-address').value,
+        };
+        fetch('{% url "crm:ajax-create-customer" %}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify(customerData)
+        }).then(res => res.json()).then(data => {
+            if (data.status === 'success') {
+                newCustomerModal.hide();
+                document.getElementById('new-customer-form').reset();
+                selectCustomer(data.customer.id, data.customer.text, data.customer.phone);
+            } else {
+                document.getElementById('new-customer-alert').innerHTML = `<div class="alert alert-danger">${JSON.stringify(data.errors)}</div>`;
+            }
+        });
+    });
+    function updateCart() {
+        cartItemsContainer.innerHTML = '';
+        let subtotal = 0;
+        if (cart.size === 0) {
+            cartItemsContainer.innerHTML = `<p class="text-center text-muted">{% trans "الفاتورة فارغة" %}</p>`;
+        } else {
+            for (const [id, item] of cart.entries()) {
+                subtotal += item.price * item.quantity;
+                const cartItemEl = document.createElement('div');
+                cartItemEl.className = 'cart-item';
+                cartItemEl.innerHTML = `
+                    <div class="item-info"><span class="item-name">${item.name}</span><span class="item-price">${item.price.toFixed(2)}</span></div>
+                    <div class="item-controls">
+                        <button class="btn btn-sm btn-outline-secondary" data-id="${id}" data-action="decrease">-</button>
+                        <span class="item-quantity">${item.quantity}</span>
+                        <button class="btn btn-sm btn-outline-secondary" data-id="${id}" data-action="increase">+</button>
+                    </div>`;
+                cartItemsContainer.appendChild(cartItemEl);
+            }
+        }
+        const discount = parseFloat(discountInput.value) || 0;
+        const total = subtotal - discount;
+        subtotalEl.textContent = subtotal.toFixed(2);
+        totalEl.textContent = total > 0 ? total.toFixed(2) : '0.00';
+        payButton.disabled = cart.size === 0 || !customerIdHiddenInput.value;
+    }
+    discountInput.addEventListener('input', updateCart);
+    cartItemsContainer.addEventListener('click', e => {
+        if (e.target.tagName === 'BUTTON') {
+            const id = e.target.dataset.id;
+            const action = e.target.dataset.action;
+            if(!cart.has(id)) return;
+            const item = cart.get(id);
+            if (action === 'increase') item.quantity++;
+            else if (action === 'decrease') {
+                item.quantity--;
+                if (item.quantity === 0) cart.delete(id);
+            }
+            updateCart();
+        }
+    });
+
+    // --- MODIFIED & NEW LOGIC ---
+
+    // Payment Modal Logic (No Changes)
+    payButton.addEventListener('click', () => {
+        const total = parseFloat(totalEl.textContent);
+        modalTotalAmountEl.textContent = total.toFixed(2);
+        paymentAmountInput.value = total.toFixed(2);
+        toggleConditionalFields();
+    });
+    paymentMethodButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            paymentMethodButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            paymentMethodHiddenInput.value = btn.dataset.method;
+            toggleConditionalFields();
+        });
+    });
+    function toggleConditionalFields() {
+        const selectedMethod = paymentMethodHiddenInput.value;
+        conditionalFieldsContainer.querySelectorAll('[data-method]').forEach(field => {
+            if (field.dataset.method.includes(selectedMethod)) {
+                field.classList.remove('d-none');
+            } else {
+                field.classList.add('d-none');
+            }
+        });
+    }
+
+    // Payment Submission
+    confirmPaymentBtn.addEventListener('click', () => {
+        const saleData = {
+            customer_id: customerIdHiddenInput.value,
+            warehouse_id: activeWarehouseId,
+            cart: Array.from(cart.entries()).map(([id, item]) => ({ id, quantity: item.quantity })),
+            discount: discountInput.value,
+            payment: {
+                amount: document.getElementById('payment-amount').value,
+                method: paymentMethodHiddenInput.value,
+                reference: document.getElementById('reference-code').value,
+                phone: document.getElementById('phone-number').value,
+                instapay: document.getElementById('instapay-account').value,
+            }
+        };
+
+        confirmPaymentBtn.disabled = true;
+        confirmPaymentBtn.innerHTML = `<span class="spinner-border spinner-border-sm"></span> {% trans "جاري المعالجة..." %}`;
+
+        fetch('{% url "sales:ajax-process-sale" %}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify(saleData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                paymentModalInstance.hide();
+                showInvoiceOptions(data.sale_id);
+            } else {
+                showPaymentAlert(data.message, 'danger');
+            }
+        })
+        .catch(error => showPaymentAlert('{% trans "حدث خطأ في الشبكة." %}', 'danger'))
+        .finally(() => {
+            confirmPaymentBtn.disabled = false;
+            confirmPaymentBtn.innerHTML = '{% trans "تأكيد الدفع" %}';
+        });
+    });
+    
+    function showPaymentAlert(message, type) {
+        paymentAlertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+    }
+
+    // --- NEW: Invoice Options Logic ---
+    function showInvoiceOptions(saleId) {
+        invoiceIdDisplay.textContent = `(#${saleId})`;
+        currentSaleIdInput.value = saleId;
+        invoiceOptionsModalInstance.show();
+    }
+
+    function getSelectedTemplate() {
+        return document.querySelector('input[name="template-option"]:checked').value;
+    }
+
+    // --- FIX: Corrected URL reversing ---
+    printInvoiceBtn.addEventListener('click', () => {
+        const saleId = currentSaleIdInput.value;
+        const template = getSelectedTemplate();
+        // The view defaults to 'html' output, so we only need the template parameter.
+        const url = `{% url 'sales:generate-invoice' sale_id=0 %}`.replace('0', saleId) + `?template=${template}`;
+        
+        const printWindow = window.open(url, '_blank');
+        printWindow.onload = function() {
+            // Give a slight delay for content to render before printing
+            setTimeout(() => { printWindow.print(); }, 500);
+        }
+    });
+
+    // --- FIX: Corrected URL reversing ---
+    downloadPdfBtn.addEventListener('click', () => {
+        const saleId = currentSaleIdInput.value;
+        const template = getSelectedTemplate();
+        // Add the 'output=pdf' parameter for the view to handle.
+        const url = `{% url 'sales:generate-invoice' sale_id=0 %}`.replace('0', saleId) + `?output=pdf&template=${template}`;
+        window.location.href = url;
+    });
+
+    // --- FIX: Corrected URL reversing ---
+    downloadPngBtn.addEventListener('click', () => {
+        const saleId = currentSaleIdInput.value;
+        const template = getSelectedTemplate();
+        // Add the 'output=png' parameter for the view to handle.
+        const url = `{% url 'sales:generate-invoice' sale_id=0 %}`.replace('0', saleId) + `?output=png&template=${template}`;
+        window.location.href = url;
+    });
+
+    function generateInvoiceText() {
+        let text = `فاتورة رقم: ${currentSaleIdInput.value}\n`;
+        text += `العميل: ${selectedCustomerNameEl.textContent}\n\n`;
+        text += "البيان:\n";
+        cart.forEach(item => {
+            text += `- ${item.name} (الكمية: ${item.quantity}) - السعر: ${item.price.toFixed(2)}\n`;
+        });
+        text += `\n-----------------------\n`;
+        text += `الإجمالي الفرعي: ${subtotalEl.textContent}\n`;
+        text += `الخصم: ${discountInput.value}\n`;
+        text += `الإجمالي الكلي: ${totalEl.textContent}\n\n`;
+        text += `شكراً لتعاملكم معنا!`;
+        return encodeURIComponent(text);
+    }
+
+    shareWhatsappBtn.addEventListener('click', () => {
+        const phone = customerPhoneHiddenInput.value;
+        if (!phone) {
+            alert('الرجاء اختيار عميل له رقم هاتف.');
+            return;
+        }
+        // Ensure phone number is in international format
+        let formattedPhone = phone.startsWith('+20') ? phone : `+20${phone.replace(/^0+/, '')}`;
+
+        const text = generateInvoiceText();
+        const url = `https://wa.me/${formattedPhone}?text=${text}`;
+        window.open(url, '_blank');
+    });
+
+    shareTelegramBtn.addEventListener('click', () => {
+        const text = generateInvoiceText();
+        const url = `https://t.me/share/url?url=&text=${text}`;
+        window.open(url, '_blank');
+    });
+
+    function resetPOS() {
+        cart.clear();
+        discountInput.value = '0.00';
+        changeCustomerBtn.click(); // Reset customer
+        updateCart();
+        // Optional: Reset warehouse selection
+        warehouseButtonsContainer.querySelectorAll('.warehouse-btn').forEach(btn => btn.classList.remove('active'));
+        productGrid.innerHTML = `<div class="grid-placeholder"><i class="fas fa-warehouse fa-3x text-muted"></i><p>{% trans "الرجاء اختيار مستودع لعرض المنتجات" %}</p></div>`;
+        productSearchInput.disabled = true;
+    }
+    
+    newSaleBtn.addEventListener('click', () => {
+        invoiceOptionsModalInstance.hide();
+        resetPOS();
+    });
+
+    updateCart(); // Initial call
+});
+</script>
+{% endblock %}

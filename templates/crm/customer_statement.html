@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_title %}كشف حساب: {{ customer.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <div class="card shadow-sm">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap">
+            <div>
+                <h4 class="mb-0">كشف حساب للعميل: {{ customer.name }}</h4>
+                <p class="text-muted mb-0">الاسم: {{ customer.name }} | الهاتف: {{ customer.phone }}</p>
+            </div>
+            <div>
+                <button type="button" class="btn btn-primary mt-2 mt-md-0" data-bs-toggle="modal" data-bs-target="#addPaymentModal">
+                    <i class="fas fa-plus me-2"></i>تسجيل دفعة
+                </button>
+                <a href="{% url 'crm:customer-account-list' %}" class="btn btn-secondary mt-2 mt-md-0">
+                    <i class="fas fa-arrow-right me-2"></i>العودة لقائمة الأرصدة
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="alert {% if customer.balance < 0 %}alert-danger{% elif customer.balance > 0 %}alert-success{% else %}alert-secondary{% endif %} text-center">
+                <h5 class="alert-heading">الرصيد الحالي</h5>
+                <p class="display-6 mb-0">{{ customer.balance|floatformat:2 }}</p>
+            </div>
+
+            <h5 class="mt-4">سجل الحركات المالية</h5>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>التاريخ</th>
+                            <th>البيان / الملاحظات</th>
+                            <th>مدين (عليه)</th>
+                            <th>دائن (له)</th>
+                            <th>الرصيد</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in transactions_with_details %}
+                        <tr>
+                            <td>{{ item.transaction.created_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                {% if item.transaction.transaction_type == 'SALE' and item.transaction.sale %}
+                                    <a data-bs-toggle="collapse" href="#sale-{{ item.transaction.sale.pk }}" role="button" aria-expanded="false" class="fw-bold text-decoration-none">
+                                        {{ item.transaction.notes }} <i class="fas fa-info-circle ms-1 text-primary"></i>
+                                    </a>
+                                {% else %}
+                                    {{ item.transaction.notes }}
+                                {% endif %}
+                            </td>
+                            <td class="text-danger">
+                                {% if item.transaction.amount < 0 %}
+                                    {{ item.transaction.amount|floatformat:2|slice:"1:" }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td class="text-success">
+                                {% if item.transaction.amount > 0 %}
+                                    {{ item.transaction.amount|floatformat:2 }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold">{{ item.running_balance|floatformat:2 }}</td>
+                        </tr>
+                        {% if item.transaction.transaction_type == 'SALE' and item.transaction.sale %}
+                        <tr class="collapse" id="sale-{{ item.transaction.sale.pk }}">
+                            <td colspan="5" class="p-3 bg-light">
+                                <div class="sale-details">
+                                    <strong>تفاصيل الفاتورة رقم #{{ item.transaction.sale.pk }}:</strong>
+                                    <ul class="list-unstyled mt-2 mb-0 row">
+                                        <li class="col-md-4"><span class="text-muted">إجمالي الفاتورة:</span> {{ item.transaction.sale.grand_total|floatformat:2 }}</li>
+                                        <li class="col-md-4"><span class="text-muted">المبلغ المدفوع:</span> {{ item.transaction.sale.amount_paid|floatformat:2 }}</li>
+                                        <li class="col-md-4"><span class="text-muted">المتبقي من الفاتورة:</span> {{ item.transaction.sale.balance_due|floatformat:2 }}</li>
+                                    </ul>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4">لا توجد حركات مسجلة لهذا العميل.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Payment Modal -->
+<div class="modal fade" id="addPaymentModal" tabindex="-1" aria-labelledby="addPaymentModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="addPaymentModalLabel">تسجيل دفعة جديدة للعميل: {{ customer.name }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{% url 'crm:customer-statement' customer.pk %}" method="post">
+        {% csrf_token %}
+        <div class="modal-body">
+            {% if payment_form.errors %}
+                <div class="alert alert-danger">
+                    الرجاء تصحيح الأخطاء التالية:
+                    {{ payment_form.non_field_errors }}
+                    <ul>
+                        {% for field in payment_form %}
+                            {% if field.errors %}
+                                <li>{{ field.label }}: {{ field.errors|striptags }}</li>
+                            {% endif %}
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+            <div class="mb-3">
+                <label for="{{ payment_form.amount.id_for_label }}" class="form-label">{{ payment_form.amount.label }}</label>
+                {{ payment_form.amount }}
+            </div>
+            <div class="mb-3">
+                <label for="{{ payment_form.notes.id_for_label }}" class="form-label">{{ payment_form.notes.label }}</label>
+                {{ payment_form.notes }}
+            </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+          <button type="submit" class="btn btn-primary">حفظ الدفعة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+    {% if payment_form.errors %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var myModal = new bootstrap.Modal(document.getElementById('addPaymentModal'));
+            myModal.show();
+        });
+    </script>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_title %}تفاصيل المستودع: {{ warehouse.name }}{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h2>{{ warehouse.name }}</h2>
+    </div>
+    <div class="card-body">
+        <p><strong>العنوان:</strong> {{ warehouse.address }}</p>
+        <p><strong>مسؤول التواصل:</strong> {{ warehouse.contact_person|default:"--" }}</p>
+        <p><strong>رقم الهاتف:</strong> {{ warehouse.phone_number|default:"--" }}</p>
+    </div>
+    <div class="card-footer">
+        <a href="{% url 'warehouse:warehouse-list' %}" class="btn btn-secondary">العودة إلى القائمة</a>
+        <a href="{% url 'warehouse:warehouse-update' warehouse.pk %}" class="btn btn-primary">تعديل</a>
+    </div>
+</div>
+
+<!-- NEW: Charts Section -->
+<div class="row mb-4">
+    <div class="col-lg-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="fas fa-chart-bar me-1"></i>
+                أكثر 5 منتجات من حيث الكمية
+            </div>
+            <div class="card-body"><canvas id="productsChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="fas fa-chart-pie me-1"></i>
+                ملخص حركات المخزون (حسب الكمية)
+            </div>
+            <div class="card-body"><canvas id="movementsChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+
+<!-- NEW: Products in Warehouse Table -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h3><i class="fas fa-boxes me-2"></i>المنتجات في المستودع</h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered">
+                <thead class="table-light">
+                    <tr>
+                        <th>المنتج</th>
+                        <th>SKU</th>
+                        <th>الكمية الحالية</th>
+                        <th>آخر تحديث</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in inventory_items %}
+                    <tr>
+                        <td><a href="{% url 'warehouse:product-detail' item.product.pk %}">{{ item.product.name }}</a></td>
+                        <td>{{ item.product.sku }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.last_updated|date:"Y-m-d H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center">لا توجد منتجات في هذا المستودع حالياً.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- NEW: Warehouse Transactions Table -->
+<div class="card">
+    <div class="card-header">
+        <h3><i class="fas fa-history me-2"></i>سجل حركات المخزون</h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered">
+                <thead class="table-light">
+                    <tr>
+                        <th>التاريخ</th>
+                        <th>المنتج</th>
+                        <th>نوع الحركة</th>
+                        <th>الكمية</th>
+                        <th>ملاحظات</th>
+                        <th>المستخدم</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for movement in stock_movements %}
+                    <tr>
+                        <td>{{ movement.date|date:"Y-m-d H:i" }}</td>
+                        <td>{{ movement.product.name }}</td>
+                        <td>
+                            <span class="badge fs-6 {% if movement.movement_type == 'IN' %}bg-success-subtle text-success-emphasis{% elif movement.movement_type == 'OUT' %}bg-danger-subtle text-danger-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">
+                                {{ movement.get_movement_type_display }}
+                            </span>
+                        </td>
+                        <td>{{ movement.quantity }}</td>
+                        <td>{{ movement.notes|default:"--" }}</td>
+                        <td>{{ movement.user.username|default:"N/A" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center">لا توجد حركات مسجلة لهذا المستودع.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- NEW: Chart.js initialization script -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Chart 1: Top Products (Bar Chart)
+    const ctxProducts = document.getElementById('productsChart');
+    if (ctxProducts) {
+        new Chart(ctxProducts, {
+            type: 'bar',
+            data: {
+                labels: {{ product_chart_labels|safe }},
+                datasets: [{
+                    label: 'الكمية',
+                    data: {{ product_chart_data|safe }},
+                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                },
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+    }
+
+    // Chart 2: Stock Movements (Pie Chart)
+    const ctxMovements = document.getElementById('movementsChart');
+    if (ctxMovements) {
+        new Chart(ctxMovements, {
+            type: 'pie',
+            data: {
+                labels: {{ movement_chart_labels|safe }},
+                datasets: [{
+                    label: 'الكميات',
+                    data: {{ movement_chart_data|safe }},
+                    backgroundColor: [
+                        'rgba(25, 135, 84, 0.5)',
+                        'rgba(220, 53, 69, 0.5)'
+                    ],
+                    borderColor: [
+                        'rgba(25, 135, 84, 1)',
+                        'rgba(220, 53, 69, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

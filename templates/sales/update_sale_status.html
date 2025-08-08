@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block page_title %}تحديث حالة الفاتورة{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h3 class="mb-0">تحديث حالة الفاتورة رقم #{{ sale.pk }}</h3>
+                </div>
+                <div class="card-body">
+                    <p><strong>العميل:</strong> {{ sale.customer.name }}</p>
+                    <p><strong>التاريخ:</strong> {{ sale.sale_date|date:"Y-m-d" }}</p>
+                    <p><strong>الحالة الحالية:</strong> {{ sale.get_status_display }}</p>
+                    <hr>
+                    <form method="post">
+                        {% csrf_token %}
+                        {{ form|crispy }}
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-primary">حفظ التغييرات</button>
+                            <a href="{% url 'sales:sale-list' %}" class="btn btn-secondary">إلغاء</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

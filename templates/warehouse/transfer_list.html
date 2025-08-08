@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block page_title %}سجل التحويلات المخزنية{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="m-0">سجل التحويلات</h2>
+    <div>
+        <a href="{% url 'warehouse:transfer-single' %}" class="btn btn-primary">
+            <i class="fas fa-exchange-alt me-2"></i>تحويل فردي
+        </a>
+        <a href="{% url 'warehouse:transfer-bulk' %}" class="btn btn-success">
+            <i class="fas fa-truck-loading me-2"></i>تحويل جماعي
+        </a>
+    </div>
+</div>
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>المنتج</th>
+                        <th>من مستودع</th>
+                        <th>إلى مستودع</th>
+                        <th>الكمية</th>
+                        <th>تاريخ التحويل</th>
+                        <th>المستخدم</th>
+                        <th>تفاصيل</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transfer in transfers %}
+                        <tr>
+                            <td>{{ transfer.product.name }}</td>
+                            <td>{{ transfer.from_warehouse.name }}</td>
+                            <td>{{ transfer.to_warehouse.name }}</td>
+                            <td>{{ transfer.quantity }}</td>
+                            <td>{{ transfer.transfer_date|date:"Y-m-d H:i" }}</td>
+                            <td>{{ transfer.user.username|default:"--" }}</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#transferModal-{{ transfer.pk }}">
+                                    عرض
+                                </button>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center">لا توجد تحويلات لعرضها.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modals -->
+{% for transfer in transfers %}
+<div class="modal fade" id="transferModal-{{ transfer.pk }}" tabindex="-1" aria-labelledby="transferModalLabel-{{ transfer.pk }}" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="transferModalLabel-{{ transfer.pk }}">تفاصيل التحويل رقم #{{ transfer.pk }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p><strong>المنتج:</strong> {{ transfer.product.name }} (SKU: {{ transfer.product.sku }})</p>
+        <p><strong>من مستودع:</strong> {{ transfer.from_warehouse.name }}</p>
+        <p><strong>إلى مستودع:</strong> {{ transfer.to_warehouse.name }}</p>
+        <p><strong>الكمية المنقولة:</strong> {{ transfer.quantity }}</p>
+        <hr>
+        <p><strong>تاريخ التحويل:</strong> {{ transfer.transfer_date|date:"l, F j, Y, P" }}</p>
+        <p><strong>تم بواسطة:</strong> {{ transfer.user.username|default:"نظام" }}</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

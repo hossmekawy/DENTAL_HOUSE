@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_title %}قائمة المنتجات{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="m-0">قائمة المنتجات</h2>
+        <a href="{% url 'warehouse:product-create' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>إضافة منتج جديد
+        </a>
+    </div>
+
+    <!-- Filters and Search Card -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" action="{% url 'warehouse:product-list' %}" class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label for="searchQuery" class="form-label">بحث بالاسم أو SKU</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" name="q" id="searchQuery" class="form-control" placeholder="اكتب للبحث..." value="{{ search_query }}">
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label for="categoryFilter" class="form-label">فلترة حسب الفئة</label>
+                    <select name="category" id="categoryFilter" class="form-select">
+                        <option value="">كل الفئات</option>
+                        {% for category in categories %}
+                            <option value="{{ category.pk }}" {% if selected_category == category.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ category.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-info text-white">فلترة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Products Table Card -->
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 80px;" class="ps-4">صورة</th>
+                            <th scope="col">اسم المنتج</th>
+                            <th scope="col">SKU</th>
+                            <th scope="col">الفئة</th>
+                            <th scope="col">إجمالي المخزون</th>
+                            <th scope="col">الكمية المباعة</th>
+                            <th scope="col">سعر البيع</th>
+                            <th scope="col" class="text-end pe-4">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                            <tr>
+                                <td class="ps-4">
+                                    <a href="{% url 'warehouse:product-detail' product.pk %}">
+                                        <img src="{% if product.image %}{{ product.image.url }}{% else %}{% static 'images/placeholder.png' %}{% endif %}" 
+                                             alt="{{ product.name }}" 
+                                             class="img-thumbnail" 
+                                             style="width: 60px; height: 60px; object-fit: cover;">
+                                    </a>
+                                </td>
+                                <td>
+                                    <a href="{% url 'warehouse:product-detail' product.pk %}" class="fw-bold text-dark text-decoration-none">{{ product.name }}</a>
+                                </td>
+                                <td>{{ product.sku }}</td>
+                                <td>{{ product.category.name|default:"--" }}</td>
+                                <td><strong>{{ product.total_quantity|default:0 }}</strong></td>
+                                <td><strong>{{ product.total_sold_quantity|default:0 }}</strong></td>
+                                <td>{{ product.selling_price|floatformat:2 }}</td>
+                                <td class="text-end pe-4">
+                                    <a href="{% url 'warehouse:product-update' product.pk %}" class="btn btn-sm btn-outline-primary" title="تعديل"><i class="fas fa-edit"></i></a>
+                                    <a href="{% url 'warehouse:product-delete' product.pk %}" class="btn btn-sm btn-outline-danger" title="حذف"><i class="fas fa-trash"></i></a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="8" class="text-center py-5">
+                                    <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                                    <h5 class="text-muted">لا توجد منتجات تطابق بحثك.</h5>
+                                    <a href="{% url 'warehouse:product-list' %}" class="btn btn-sm btn-secondary mt-2">مسح الفلاتر</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if is_paginated %}
+        <div class="card-footer bg-transparent">
+            {% include 'partials/_pagination.html' %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

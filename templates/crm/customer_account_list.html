@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_title %}{% trans "أرصدة العملاء" %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <div class="card shadow-sm">
+        <div class="card-header bg-light">
+            <h4 class="mb-0">{% trans "قائمة أرصدة العملاء" %}</h4>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" class="ps-4">{% trans "اسم العميل" %}</th>
+                            <th scope="col">{% trans "رقم الهاتف" %}</th>
+                            <th scope="col">{% trans "الرصيد الحالي" %}</th>
+                            <th scope="col" class="text-end pe-4">{% trans "الإجراءات" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for customer in customers %}
+                        <tr>
+                            <td class="ps-4 fw-bold">{{ customer.name }}</td>
+                            <td>{{ customer.phone }}</td>
+                            <td>
+                                {% with balance=customer.calculated_balance|default:0.00 %}
+                                    <span class="badge {% if balance < 0 %}bg-danger{% elif balance > 0 %}bg-success{% else %}bg-secondary{% endif %} fs-6">
+                                        {{ balance|floatformat:2 }}
+                                    </span>
+                                {% endwith %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <a href="{% url 'crm:customer-statement' customer.pk %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-file-invoice me-1"></i> {% trans "كشف حساب" %}
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-5">
+                                <h5 class="text-muted">{% trans "لا يوجد عملاء لعرضهم." %}</h5>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if is_paginated %}
+        <div class="card-footer bg-transparent">
+            {% include 'partials/_pagination.html' %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

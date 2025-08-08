@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block page_title %}تأكيد الحذف{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2>حذف المنتج</h2>
+    </div>
+    <div class="card-body">
+        <p>هل أنت متأكد أنك تريد حذف المنتج "<strong>{{ object.name }}</strong>"؟</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'warehouse:product-list' %}" class="btn btn-secondary">إلغاء</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

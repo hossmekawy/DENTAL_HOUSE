@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block page_title %}العملاء{% endblock %}
+
+{% block extra_head %}
+<style>
+    @media print {
+        /* Hide everything except the table and its direct parents */
+        body * {
+            visibility: hidden;
+        }
+        #printable-area, #printable-area * {
+            visibility: visible;
+        }
+        #printable-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+        }
+        /* Ensure table uses full width */
+        table {
+            width: 100%;
+            font-size: 10pt;
+        }
+        a {
+            text-decoration: none;
+            color: black;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div id="non-printable-area">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="m-0"><i class="fas fa-users me-2"></i>قائمة العملاء</h2>
+        <div>
+            <!-- Print Button -->
+            <button onclick="window.print();" class="btn btn-secondary">
+                <i class="fas fa-print me-2"></i>طباعة
+            </button>
+            <!-- PDF Download Button -->
+            <a href="{% url 'crm:customer-list-pdf' %}?q={{ search_query }}&filter={{ selected_filter }}" class="btn btn-danger" target="_blank">
+                <i class="fas fa-file-pdf me-2"></i>تحميل PDF
+            </a>
+            <!-- Add New Customer Button -->
+            <a href="{% url 'crm:customer-create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>إضافة عميل جديد
+            </a>
+        </div>
+    </div>
+
+    <!-- Search and Filter Card -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" action="{% url 'crm:customer-list' %}" class="row g-3 align-items-center">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" name="q" class="form-control" placeholder="ابحث بالاسم أو رقم الهاتف..." value="{{ search_query }}">
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-filter"></i></span>
+                        <select name="filter" class="form-select">
+                            <option value="">كل العملاء</option>
+                            <option value="has_debt" {% if selected_filter == 'has_debt' %}selected{% endif %}>عليهم مديونية</option>
+                            <option value="no_debt" {% if selected_filter == 'no_debt' %}selected{% endif %}>ليس عليهم مديونية</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-info w-100">تطبيق</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Customer List Table Card -->
+<div id="printable-area" class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>العميل</th>
+                        <th>الهاتف</th>
+                        <th>الرصيد الحالي</th>
+                        <th>إجمالي المشتريات</th>
+                        <th>آخر عملية شراء</th>
+                        <th>المنتج المفضل</th>
+                        <th class="no-print">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for customer in customers %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'crm:customer-detail' customer.pk %}"><strong>{{ customer.name }}</strong></a>
+                            </td>
+                            <td>{{ customer.phone }}</td>
+                            <td>
+                                <span class="badge {% if customer.balance < 0 %}bg-danger{% else %}bg-success{% endif %}">
+                                    {{ customer.balance|floatformat:2 }} جنيه
+                                </span>
+                            </td>
+                            <td>{{ customer.total_spent|default:"0"|floatformat:2|intcomma }} جنيه</td>
+                            <td>
+                                {% if customer.last_purchase_date %}
+                                    {{ customer.last_purchase_date|naturaltime }}
+                                {% else %}
+                                    --
+                                {% endif %}
+                            </td>
+                            <td>{{ customer.most_purchased_product|default:"--" }}</td>
+                            <td class="no-print">
+                                <a href="{% url 'crm:customer-detail' customer.pk %}" class="btn btn-sm btn-outline-info" title="عرض التفاصيل"><i class="fas fa-eye"></i></a>
+                                <a href="{% url 'crm:customer-update' customer.pk %}" class="btn btn-sm btn-outline-primary" title="تعديل"><i class="fas fa-edit"></i></a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4">
+                                <p class="mb-0">لا توجد نتائج تطابق بحثك.</p>
+                                <a href="{% url 'crm:customer-list' %}">عرض كل العملاء</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Pagination -->
+    <div id="pagination-footer" class="card-footer bg-light">
+    {% if is_paginated %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center m-0">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1&q={{ search_query }}&filter={{ selected_filter }}">&laquo; الأولى</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ search_query }}&filter={{ selected_filter }}">السابقة</a>
+                    </li>
+                {% endif %}
+
+                <li class="page-item active" aria-current="page">
+                    <span class="page-link">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
+                </li>
+
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ search_query }}&filter={{ selected_filter }}">التالية</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&q={{ search_query }}&filter={{ selected_filter }}">الأخيرة &raquo;</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+    </div>
+</div>
+{% endblock %}

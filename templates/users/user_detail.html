@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block page_title %}تفاصيل المستخدم{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">تفاصيل المستخدم: {{ user.username }}</h1>
+    <a href="{% url 'users:user-list' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>
+        العودة إلى القائمة
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3>{{ user.first_name }} {{ user.last_name }}</h3>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 text-center">
+                {% if user.profile_picture %}
+                    <img src="{{ user.profile_picture.url }}" class="img-fluid rounded-circle" alt="Profile Picture" style="width: 150px; height: 150px; object-fit: cover;">
+                {% else %}
+                    <i class="fas fa-user-circle fa-8x text-muted"></i>
+                {% endif %}
+            </div>
+            <div class="col-md-9">
+                <p><strong>اسم المستخدم:</strong> {{ user.username }}</p>
+                <p><strong>البريد الإلكتروني:</strong> {{ user.email }}</p>
+                <p><strong>رقم الهاتف:</strong> {{ user.phone_number|default:"غير متوفر" }}</p>
+                <p><strong>العنوان:</strong> {{ user.address|default:"غير متوفر" }}</p>
+                <p><strong>الأدوار:</strong> 
+                    {% for role in user.roles.all %}
+                        <span class="badge bg-primary">{{ role.name }}</span>
+                    {% empty %}
+                        <span class="badge bg-secondary">لا توجد أدوار</span>
+                    {% endfor %}
+                </p>
+                <p><strong>تاريخ الانضمام:</strong> {{ user.date_joined|date:"d-m-Y" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="card-footer text-end">
+        <a href="{% url 'users:user-update' user.pk %}" class="btn btn-warning"><i class="fas fa-edit me-1"></i> تعديل</a>
+        <a href="{% url 'users:user-delete' user.pk %}" class="btn btn-danger"><i class="fas fa-trash me-1"></i> حذف</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+/* Use a clean background for the form area */
+
+#form-column {
+    background-color: #f8f9fa;
+    /* Light grey background */
+}
+
+
+/* Styling for the branding/image column */
+
+#branding-column {
+    background: linear-gradient(45deg, #0f2027, #203a43, #2c5364);
+}
+
+
+/* The main login card container */
+
+.login-card {
+    width: 100%;
+    max-width: 450px;
+    /* Controls the max width of the form card */
+    background-color: #ffffff;
+    border-radius: 1rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+
+/* Styling for the form inputs and icons */
+
+.form-control,
+.input-group-text {
+    padding: 0.9rem;
+    border: 1px solid #dee2e6;
+}
+
+.input-group-text {
+    background-color: #e9ecef;
+}
+
+.form-control:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+
+/* Custom button styling */
+
+.btn-primary {
+    padding: 0.9rem;
+    border-radius: 0.5rem;
+    background-color: #0d6efd;
+    border: none;
+    transition: background-color 0.2s ease-in-out;
+}
+
+.btn-primary:hover {
+    background-color: #0b5ed7;
+}
+
+
+/* Ensure the layout is full height on small screens */
+
+@media (max-width: 991.98px) {
+    #form-column {
+        min-height: 100vh;
+    }
+}

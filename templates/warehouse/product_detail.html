@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_title %}تفاصيل المنتج: {{ object.name }}{% endblock %}
+
+{% block content %}
+<style>
+    .stats-carousel-container {
+        position: relative;
+    }
+    .stats-carousel {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        gap: 1rem;
+        padding-bottom: 1rem;
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+    .stats-carousel::-webkit-scrollbar {
+        display: none;
+    }
+    .stat-card {
+        scroll-snap-align: start;
+        flex: 0 0 240px;
+        background: linear-gradient(145deg, #ffffff, #e6e6e6);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        text-align: center;
+        border: 1px solid #dee2e6;
+        transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        box-shadow: 5px 5px 15px #d1d1d1, -5px -5px 15px #ffffff;
+    }
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 8px 8px 20px #c5c5c5, -8px -8px 20px #ffffff;
+    }
+    .stat-card .icon {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+    }
+    .stat-card .icon.revenue { color: #28a745; }
+    .stat-card .icon.profit { color: #007bff; }
+    .stat-card .icon.pieces { color: #ffc107; }
+    .stat-card .icon.time { color: #6c757d; }
+
+    .stat-card h6 {
+        font-weight: 600;
+        color: #495057;
+        margin-bottom: 0.5rem;
+    }
+    .stat-card .value {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: #212529;
+    }
+</style>
+
+<div class="container-fluid my-4">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-lg-5">
+            <div class="row g-5">
+                <!-- Left Column: Product Image -->
+                <div class="col-lg-5 text-center">
+                    {% if object.image %}
+                        <img src="{{ object.image.url }}" alt="{{ object.name }}" class="img-fluid rounded shadow-lg" style="max-height: 400px; border: 1px solid #dee2e6;">
+                    {% else %}
+                        <div class="d-flex align-items-center justify-content-center bg-light rounded" style="height: 400px; border: 1px solid #dee2e6;">
+                            <i class="fas fa-box-open fa-5x text-muted"></i>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Right Column: Product Details -->
+                <div class="col-lg-7">
+                    <div class="pb-3 border-bottom mb-4 d-flex justify-content-between align-items-center">
+                        <div>
+                            <h1 class="fw-bold">{{ object.name }}</h1>
+                            <p class="text-muted fs-5 mb-0">{{ object.category.name|default:"بدون فئة" }}</p>
+                        </div>
+                        <a href="{% url 'warehouse:product-profitability' object.pk %}" class="btn btn-success">
+                            <i class="fas fa-chart-pie me-2"></i>تحليل الأرباح
+                        </a>
+                    </div>
+
+                    <!-- Key Details (Restored) -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <p class="text-muted mb-1"><i class="fas fa-barcode me-2"></i>SKU</p>
+                            <h5 class="fw-normal">{{ object.sku }}</h5>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="text-muted mb-1"><i class="fas fa-boxes me-2"></i>إجمالي المخزون</p>
+                            <h5 class="fw-normal">{{ object.total_quantity|default:0 }} قطعة</h5>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h5 class="mb-2">الوصف</h5>
+                        <p class="text-secondary lh-lg">{{ object.description|default:"لا يوجد وصف متاح."|linebreaksbr }}</p>
+                    </div>
+
+                    <!-- Pricing Cards (Restored) -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted">سعر البيع</h6>
+                                    <p class="fs-4 fw-bold text-success mb-0">{{ object.selling_price|floatformat:2 }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted">سعر التكلفة</h6>
+                                    <p class="fs-4 fw-bold text-danger mb-0">{{ object.cost_price|floatformat:2 }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 pt-3 border-top">
+                        <a href="{% url 'warehouse:product-list' %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-right me-2"></i>العودة للقائمة
+                        </a>
+                        <a href="{% url 'warehouse:product-update' object.pk %}" class="btn btn-primary">
+                            <i class="fas fa-edit me-2"></i>تعديل المنتج
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sales Stats Carousel -->
+    <div class="stats-carousel-container mb-4">
+        <div class="stats-carousel">
+            <div class="stat-card">
+                <div class="icon revenue"><i class="fas fa-dollar-sign"></i></div>
+                <h6>إجمالي المبيعات</h6>
+                <p class="value">{{ total_revenue|floatformat:2 }}</p>
+            </div>
+            <div class="stat-card">
+                <div class="icon profit"><i class="fas fa-piggy-bank"></i></div>
+                <h6>إجمالي الربح</h6>
+                <p class="value">{{ total_profit|floatformat:2 }}</p>
+            </div>
+            <div class="stat-card">
+                <div class="icon pieces"><i class="fas fa-cubes"></i></div>
+                <h6>إجمالي القطع المباعة</h6>
+                <p class="value">{{ total_sold_quantity }}</p>
+            </div>
+            <div class="stat-card">
+                <div class="icon time"><i class="fas fa-clock"></i></div>
+                <h6>مبيعات آخر 24 ساعة</h6>
+                <p class="value">{{ sales_last_24_hours }}</p>
+            </div>
+            <div class="stat-card">
+                <div class="icon time"><i class="fas fa-calendar-week"></i></div>
+                <h6>مبيعات آخر 7 أيام</h6>
+                <p class="value">{{ sales_last_7_days }}</p>
+            </div>
+            <div class="stat-card">
+                <div class="icon time"><i class="fas fa-calendar-alt"></i></div>
+                <h6>مبيعات آخر 30 يوم</h6>
+                <p class="value">{{ sales_last_30_days }}</p>
+            </div>
+            <div class="stat-card">
+                <div class="icon time"><i class="fas fa-calendar-check"></i></div>
+                <h6>مبيعات آخر سنة</h6>
+                <p class="value">{{ sales_last_365_days }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Charts -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0">مبيعات آخر 30 يوم</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="salesOverTimeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0">ملخص الأرباح</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="profitChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inventory and Sales History Tabs -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header">
+            <ul class="nav nav-tabs card-header-tabs" id="myTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#inventory" type="button" role="tab" aria-controls="inventory" aria-selected="true">تفاصيل المخزون</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales" type="button" role="tab" aria-controls="sales" aria-selected="false">سجل المبيعات</button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body">
+            <div class="tab-content" id="myTabContent">
+                <div class="tab-pane fade show active" id="inventory" role="tabpanel" aria-labelledby="inventory-tab">
+                    {% if inventory_list %}
+                        <ul class="list-group list-group-flush">
+                            {% for item in inventory_list %}
+                                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    <span><i class="fas fa-warehouse me-2 text-muted"></i>{{ item.warehouse.name }}</span>
+                                    <span class="badge bg-primary rounded-pill fs-6">{{ item.quantity }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <div class="alert alert-warning mb-0">هذا المنتج غير متوفر في أي مستودع حالياً.</div>
+                    {% endif %}
+                </div>
+                <div class="tab-pane fade" id="sales" role="tabpanel" aria-labelledby="sales-tab">
+                    {% if sale_transactions %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>رقم الفاتورة</th>
+                                    <th>العميل</th>
+                                    <th>تاريخ البيع</th>
+                                    <th>الكمية</th>
+                                    <th>سعر الوحدة</th>
+                                    <th>الإجمالي</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in sale_transactions %}
+                                <tr>
+                                    <td><a href="{% url 'sales:generate-invoice' item.sale.pk %}?template=a5" target="_blank">#{{ item.sale.pk }}</a></td>
+                                    <td>{{ item.sale.customer.name }}</td>
+                                    <td>{{ item.sale.sale_date|date:"Y-m-d H:i" }}</td>
+                                    <td>{{ item.quantity }}</td>
+                                    <td>{{ item.unit_price|floatformat:2 }}</td>
+                                    <td>{{ item.total_price|floatformat:2 }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">لا توجد معاملات بيع لهذا المنتج حتى الآن.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const salesCtx = document.getElementById('salesOverTimeChart').getContext('2d');
+    new Chart(salesCtx, {
+        type: 'line',
+        data: {
+            labels: {{ sales_chart_labels|safe }},
+            datasets: [{
+                label: 'الكمية المباعة',
+                data: {{ sales_chart_data|safe }},
+                borderColor: 'rgba(54, 162, 235, 1)',
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                fill: true,
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+
+    const profitCtx = document.getElementById('profitChart').getContext('2d');
+    new Chart(profitCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ profit_chart_labels|safe }},
+            datasets: [{
+                label: 'المبالغ',
+                data: {{ profit_chart_data|safe }},
+                backgroundColor: [
+                    'rgba(75, 192, 192, 0.6)',
+                    'rgba(255, 99, 132, 0.6)',
+                    'rgba(40, 167, 69, 0.6)'
+                ],
+                borderColor: [
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(255, 99, 132, 1)',
+                    'rgba(40, 167, 69, 1)'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

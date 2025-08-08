@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block page_title %}إدخال حركات مخزون جماعية{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2>إدخال حركات مخزون جماعية</h2>
+        <p class="text-muted">استخدم هذه الشاشة لإدخال حركات متعددة بسرعة، مثل الجرد الأولي للمخزون.</p>
+    </div>
+    <div class="card-body">
+        <div id="alert-container"></div>
+        <div class="table-responsive">
+            <table class="table" id="movements-table">
+                <thead>
+                    <tr>
+                        <th>المنتج</th>
+                        <th>المستودع</th>
+                        <th>نوع الحركة</th>
+                        <th>الكمية</th>
+                        <th>ملاحظات</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Rows will be added here -->
+                </tbody>
+            </table>
+        </div>
+        <button type="button" class="btn btn-secondary" id="add-row-btn"><i class="fas fa-plus"></i> إضافة صف</button>
+        <hr>
+        <button type="button" class="btn btn-success" id="submit-bulk-movements">تسجيل كل الحركات</button>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const addRowBtn = document.getElementById('add-row-btn');
+    const tableBody = document.querySelector('#movements-table tbody');
+    const submitBtn = document.getElementById('submit-bulk-movements');
+    const alertContainer = document.getElementById('alert-container');
+
+    const productOptions = `{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}`;
+    const warehouseOptions = `{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}`;
+
+    function createRow() {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td><select class="form-select product-select">${productOptions}</select></td>
+            <td><select class="form-select warehouse-select">${warehouseOptions}</select></td>
+            <td>
+                <select class="form-select movement-type-select">
+                    <option value="IN">إضافة</option>
+                    <option value="OUT">إخراج</option>
+                </select>
+            </td>
+            <td><input type="number" class="form-control quantity-input" min="1" placeholder="0"></td>
+            <td><input type="text" class="form-control notes-input" placeholder="ملاحظات..."></td>
+            <td><button type="button" class="btn btn-sm btn-danger remove-row-btn">X</button></td>
+        `;
+        tableBody.appendChild(row);
+        row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
+    }
+
+    addRowBtn.addEventListener('click', createRow);
+    createRow(); // Start with one row
+
+    submitBtn.addEventListener('click', function() {
+        const movements = [];
+        let hasError = false;
+        tableBody.querySelectorAll('tr').forEach(row => {
+            const quantity = parseInt(row.querySelector('.quantity-input').value, 10);
+            if (quantity > 0) {
+                movements.push({
+                    product_id: row.querySelector('.product-select').value,
+                    warehouse_id: row.querySelector('.warehouse-select').value,
+                    movement_type: row.querySelector('.movement-type-select').value,
+                    quantity: quantity,
+                    notes: row.querySelector('.notes-input').value,
+                });
+            }
+        });
+
+        if (movements.length === 0) {
+            showAlert('الرجاء إدخال حركة واحدة على الأقل.', 'warning');
+            return;
+        }
+
+        submitBtn.disabled = true;
+
+        fetch('{% url "warehouse:ajax-process-bulk-movement" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ movements: movements })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert(data.success, 'success');
+                tableBody.innerHTML = '';
+                createRow();
+            } else {
+                showAlert(data.error || 'حدث خطأ غير متوقع.', 'danger');
+            }
+        })
+        .catch(error => showAlert('فشل في إرسال الطلب.', 'danger'))
+        .finally(() => submitBtn.disabled = false);
+    });
+
+    function showAlert(message, type) {
+        alertContainer.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>`;
+    }
+});
+</script>
+{% endblock %}

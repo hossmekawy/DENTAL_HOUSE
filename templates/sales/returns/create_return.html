@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block page_title %}إنشاء مرتجع للفاتورة #{{ sale.pk }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <form method="post" action="{% url 'sales:create-return' sale.id %}">
+        {% csrf_token %}
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h3 class="mb-0">تفاصيل الفاتورة الأصلية</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>رقم الفاتورة:</strong> {{ sale.pk }}</p>
+                        <p><strong>العميل:</strong> {{ sale.customer.name }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>تاريخ البيع:</strong> {{ sale.sale_date|date:"Y-m-d H:i" }}</p>
+                        <p><strong>الإجمالي:</strong> {{ sale.grand_total }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mt-4">
+            <div class="card-header">
+                <h3 class="mb-0">المنتجات المتاحة للإرجاع</h3>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>إرجاع؟</th>
+                                <th>المنتج</th>
+                                <th>الكمية المباعة</th>
+                                <th>السعر</th>
+                                <th>الكمية المرتجعة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for data in sale_items_with_forms %}
+                            <tr>
+                                <td>{{ data.return_field }}</td>
+                                <td>{{ data.item.product.name }}</td>
+                                <td>{{ data.item.quantity }}</td>
+                                <td>{{ data.item.unit_price }}</td>
+                                <td>{{ data.quantity_field }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mt-4">
+            <div class="card-header">
+                <h3 class="mb-0">تفاصيل الإرجاع</h3>
+            </div>
+            <div class="card-body">
+                {{ form.reason|as_crispy_field }}
+                <button type="submit" class="btn btn-success w-100 mt-3">
+                    <i class="fas fa-check me-2"></i>تأكيد عملية الإرجاع
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

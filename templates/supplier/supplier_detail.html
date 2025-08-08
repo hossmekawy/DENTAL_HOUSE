@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block page_title %}تفاصيل المورد{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2>{{ object.name }}</h2>
+    </div>
+    <div class="card-body">
+        <p><strong>مسؤول التواصل:</strong> {{ object.contact_person|default:"--" }}</p>
+        <p><strong>البريد الإلكتروني:</strong> {{ object.email|default:"--" }}</p>
+        <p><strong>رقم الهاتف:</strong> {{ object.phone|default:"--" }}</p>
+        <p><strong>العنوان:</strong> {{ object.address|default:"--"|linebreaksbr }}</p>
+    </div>
+    <div class="card-footer">
+        <a href="{% url 'supplier:supplier-list' %}" class="btn btn-secondary">العودة إلى القائمة</a>
+        <a href="{% url 'supplier:supplier-update' object.pk %}" class="btn btn-primary">تعديل</a>
+    </div>
+</div>
+{% endblock %}

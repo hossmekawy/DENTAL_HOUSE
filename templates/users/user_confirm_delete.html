@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+
+{% block page_title %}تأكيد الحذف{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">تأكيد حذف المستخدم</h1>
+    <a href="{% url 'users:user-list' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-times me-1"></i>
+        إلغاء
+    </a>
+</div>
+
+<div class="alert alert-danger" role="alert">
+    <h4 class="alert-heading">هل أنت متأكد؟</h4>
+    <p>أنت على وشك حذف المستخدم <strong>{{ user.username }}</strong> بشكل دائم. هذا الإجراء لا يمكن التراجع عنه.</p>
+    <hr>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">نعم، قم بالحذف</button>
+        <a href="{% url 'users:user-detail' user.pk %}" class="btn btn-secondary">لا، العودة</a>
+    </form>
+</div>
+{% endblock %}
